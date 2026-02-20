@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRIP.AI — Virtual Outfit Stylist</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --text: #f0ece4;
+    --muted: #888;
+    --accent: #e8c97e;
+    --accent2: #c77dff;
+    --accent3: #ff6b6b;
+    --accent4: #4ecdc4;
+    --glow: rgba(232, 201, 126, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated bg ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 10% 10%, rgba(232,201,126,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 90% 90%, rgba(199,125,255,0.05) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(78,205,196,0.03) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 0;
+    position: sticky;
+    top: 0;
+    background: rgba(10,10,10,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  header .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo span {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    display: block;
+    background: none;
+    -webkit-text-fill-color: var(--muted);
+    margin-top: -4px;
+  }
+
+  .api-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--accent4);
+    border: 1px solid var(--accent4);
+    padding: 0.3rem 0.75rem;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .api-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent4);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* ── Hero ── */
+  .hero {
+    padding: 5rem 0 3rem;
+    text-align: center;
+  }
+
+  .hero-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.2s;
+  }
+
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 7vw, 6rem);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards 0.4s;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    background: linear-gradient(135deg, var(--accent), #f5a623);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 1.1rem;
+    font-weight: 300;
+    max-width: 500px;
+    margin: 0 auto;
+    line-height: 1.7;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards 0.6s;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Main grid ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 2rem;
+    padding-bottom: 4rem;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .panel-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--border);
+  }
+
+  .panel-body { padding: 1.5rem; }
+
+  /* ── Form controls ── */
+  .field { margin-bottom: 1.5rem; }
+
+  .field label {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  .selector-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .selector-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.7rem 1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .selector-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .selector-btn span { position: relative; z-index: 1; }
+
+  .selector-btn:hover { border-color: var(--accent); color: var(--text); }
+  .selector-btn.active {
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+  .selector-btn.active::before { opacity: 1; }
+
+  .season-btn.active { color: var(--bg); }
+
+  /* Season specific colors */
+  .selector-btn[data-val="summer"].active::before { background: linear-gradient(135deg, #FFD700, #FF8C00); }
+  .selector-btn[data-val="winter"].active::before { background: linear-gradient(135deg, #708090, #4682B4); }
+  .selector-btn[data-val="spring"].active::before { background: linear-gradient(135deg, #DDA0DD, #98D8C8); }
+  .selector-btn[data-val="autumn"].active::before { background: linear-gradient(135deg, #C19A6B, #8B4513); }
+
+  /* ── Generate button ── */
+  .generate-btn {
+    width: 100%;
+    padding: 1rem 2rem;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-style: italic;
+    cursor: pointer;
+    border-radius: 3px;
+    margin-top: 0.5rem;
+    transition: all 0.25s ease;
+    letter-spacing: 0.02em;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .generate-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.15));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .generate-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(232,201,126,0.3); }
+  .generate-btn:hover::after { opacity: 1; }
+  .generate-btn:active { transform: translateY(0); }
+  .generate-btn.loading { opacity: 0.7; pointer-events: none; }
+
+  /* ── Tabs (right panel) ── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    padding: 1.25rem 1.5rem;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s ease;
+  }
+
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .tab-content { display: none; padding: 2rem; animation: fadeIn 0.3s ease; }
+  .tab-content.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ── Outfit display ── */
+  .outfit-placeholder {
+    height: 400px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    border: 1px dashed var(--border);
+    border-radius: 3px;
+    color: var(--muted);
+  }
+
+  .outfit-placeholder .icon { font-size: 3rem; opacity: 0.3; }
+  .outfit-placeholder p { font-size: 0.85rem; font-family: 'Space Mono', monospace; letter-spacing: 0.1em; }
+
+  /* ── Outfit Card ── */
+  .outfit-card {
+    display: none;
+    animation: revealCard 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .outfit-card.visible { display: block; }
+
+  @keyframes revealCard {
+    from { opacity: 0; transform: translateY(15px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .vibe-tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.5rem;
+  }
+
+  .outfit-visual {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .outfit-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.25rem;
+    transition: border-color 0.2s ease;
+    animation: slideIn 0.4s ease backwards;
+  }
+
+  .outfit-item:hover { border-color: var(--accent); }
+
+  .outfit-item:nth-child(1) { animation-delay: 0.1s; }
+  .outfit-item:nth-child(2) { animation-delay: 0.2s; }
+  .outfit-item:nth-child(3) { animation-delay: 0.3s; }
+  .outfit-item:nth-child(4) { animation-delay: 0.4s; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .outfit-item-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .outfit-item-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .outfit-item-icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+
+  /* Color palette */
+  .palette-section { margin-bottom: 2rem; }
+
+  .palette-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .palette-swatches {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .swatch {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.1);
+    transition: transform 0.2s ease;
+    cursor: default;
+  }
+
+  .swatch:hover { transform: scale(1.15); }
+
+  /* Style tip */
+  .style-tip {
+    background: linear-gradient(135deg, rgba(232,201,126,0.08), rgba(199,125,255,0.05));
+    border: 1px solid rgba(232,201,126,0.2);
+    border-radius: 3px;
+    padding: 1.25rem;
+    margin-bottom: 2rem;
+  }
+
+  .tip-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+  }
+
+  .tip-text {
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--text);
+    font-weight: 300;
+  }
+
+  .shuffle-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.75rem 1.5rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .shuffle-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Color analysis tab ── */
+  .undertone-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .undertone-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+  }
+
+  .undertone-card:hover, .undertone-card.active { border-color: var(--accent); }
+  .undertone-card.active { background: rgba(232,201,126,0.05); }
+
+  .undertone-swatch {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    margin: 0 auto 0.75rem;
+    border: 2px solid rgba(255,255,255,0.1);
+  }
+
+  .undertone-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+
+  .undertone-desc {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .color-advice-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+  }
+
+  .color-advice-text {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .color-advice-text.loaded { color: var(--text); font-style: normal; }
+
+  /* ── Wardrobe tab ── */
+  .wardrobe-input-wrap {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .wardrobe-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.75rem 1rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    border-radius: 3px;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .wardrobe-input:focus { border-color: var(--accent); }
+  .wardrobe-input::placeholder { color: var(--muted); }
+
+  .add-btn {
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 0.75rem 1.25rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .add-btn:hover { background: var(--accent); color: var(--bg); }
+
+  .wardrobe-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    min-height: 60px;
+  }
+
+  .wardrobe-tag {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.4rem 0.9rem;
+    border-radius: 2px;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    animation: popIn 0.2s ease;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .wardrobe-tag button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    line-height: 1;
+    padding: 0;
+    transition: color 0.15s;
+  }
+
+  .wardrobe-tag button:hover { color: var(--accent3); }
+
+  .analyze-btn {
+    width: 100%;
+    padding: 0.85rem;
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    margin-bottom: 1.5rem;
+  }
+
+  .analyze-btn:hover { background: rgba(199,125,255,0.08); }
+
+  .wardrobe-results {
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .wardrobe-results.visible { display: block; }
+
+  .wardrobe-tip-item {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .wardrobe-tip-item:last-child { border-bottom: none; }
+
+  .tip-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent2);
+    padding-top: 0.1rem;
+    min-width: 20px;
+  }
+
+  .tip-content {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--text);
+    font-weight: 300;
+  }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem 0;
+    text-align: center;
+  }
+
+  footer p {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+  }
+
+  footer strong { color: var(--accent); }
+
+  /* ── Spinner ── */
+  .spinner {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 2px solid rgba(10,10,10,0.3);
+    border-top-color: var(--bg);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 0.4rem;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent4);
+    padding: 1rem 1.5rem;
+    border-radius: 3px;
+    font-size: 0.85rem;
+    z-index: 999;
+    transform: translateX(200%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .toast.show { transform: translateX(0); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="wrap">
+    <div class="logo">
+      DRIP.AI
+      <span>VIRTUAL OUTFIT STYLIST</span>
+    </div>
+    <div class="api-badge">
+      <div class="api-dot"></div>
+      FLASK API CONNECTED
+    </div>
+  </div>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-tag">✦ AI-Powered Fashion Intelligence</div>
+    <h1>Your Personal<br><em>Style Oracle</em></h1>
+    <p>Select your vibe, your season, and let the algorithm dress you for success.</p>
+  </div>
+</section>
+
+<!-- Main -->
+<main class="wrap">
+  <div class="main-grid">
+
+    <!-- LEFT: Controls -->
+    <div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Style Preferences</span>
+          <span class="panel-number">01</span>
+        </div>
+        <div class="panel-body">
+
+          <div class="field">
+            <label>Aesthetic</label>
+            <div class="selector-grid">
+              <button class="selector-btn active" data-group="style" data-val="casual">
+                <span>👟 Casual</span>
+              </button>
+              <button class="selector-btn" data-group="style" data-val="formal">
+                <span>👔 Formal</span>
+              </button>
+              <button class="selector-btn" data-group="style" data-val="sporty">
+                <span>🏃 Sporty</span>
+              </button>
+              <button class="selector-btn" data-group="style" data-val="streetwear">
+                <span>🔥 Street</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Season</label>
+            <div class="selector-grid">
+              <button class="selector-btn season-btn active" data-group="season" data-val="summer">
+                <span>☀️ Summer</span>
+              </button>
+              <button class="selector-btn season-btn" data-group="season" data-val="winter">
+                <span>❄️ Winter</span>
+              </button>
+              <button class="selector-btn season-btn" data-group="season" data-val="spring">
+                <span>🌸 Spring</span>
+              </button>
+              <button class="selector-btn season-btn" data-group="season" data-val="autumn">
+                <span>🍂 Autumn</span>
+              </button>
+            </div>
+          </div>
+
+          <button class="generate-btn" id="generateBtn" onclick="generateOutfit()">
+            Generate My Outfit ✦
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Output -->
+    <div class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('outfit', this)">Outfit</button>
+        <button class="tab-btn" onclick="switchTab('colors', this)">Color Analysis</button>
+        <button class="tab-btn" onclick="switchTab('wardrobe', this)">My Wardrobe</button>
+      </div>
+
+      <!-- OUTFIT TAB -->
+      <div class="tab-content active" id="tab-outfit">
+        <div class="outfit-placeholder" id="outfitPlaceholder">
+          <div class="icon">👗</div>
+          <p>SELECT PREFERENCES & GENERATE</p>
+        </div>
+
+        <div class="outfit-card" id="outfitCard">
+          <div class="vibe-tag" id="vibeTag">—</div>
+
+          <div class="outfit-visual" id="outfitItems"></div>
+
+          <div class="palette-section">
+            <div class="palette-label">Color Palette</div>
+            <div class="palette-swatches" id="paletteSwatches"></div>
+          </div>
+
+          <div class="style-tip" id="styleTipBox">
+            <div class="tip-label">✦ Stylist Tip</div>
+            <div class="tip-text" id="styleTipText">—</div>
+          </div>
+
+          <button class="shuffle-btn" onclick="generateOutfit()">
+            <span>↺</span> Shuffle Look
+          </button>
+        </div>
+      </div>
+
+      <!-- COLORS TAB -->
+      <div class="tab-content" id="tab-colors">
+        <p style="color:var(--muted); font-size:0.85rem; margin-bottom:1.5rem; font-weight:300;">
+          Identify your skin undertone to get personalized color recommendations.
+        </p>
+
+        <div class="undertone-grid">
+          <div class="undertone-card" onclick="selectUndertone('warm', this)">
+            <div class="undertone-swatch" style="background: radial-gradient(#C8956C, #A0522D);"></div>
+            <div class="undertone-name">Warm</div>
+            <div class="undertone-desc">Golden, peachy, or olive hints</div>
+          </div>
+          <div class="undertone-card" onclick="selectUndertone('cool', this)">
+            <div class="undertone-swatch" style="background: radial-gradient(#C8B4D8, #9370DB);"></div>
+            <div class="undertone-name">Cool</div>
+            <div class="undertone-desc">Pink, red, or bluish hints</div>
+          </div>
+          <div class="undertone-card" onclick="selectUndertone('neutral', this)">
+            <div class="undertone-swatch" style="background: radial-gradient(#D4B896, #A08060);"></div>
+            <div class="undertone-name">Neutral</div>
+            <div class="undertone-desc">Mix of warm & cool hints</div>
+          </div>
+        </div>
+
+        <div class="color-advice-box">
+          <div class="color-advice-text" id="colorAdviceText">
+            Select your undertone above to get personalized color recommendations...
+          </div>
+        </div>
+      </div>
+
+      <!-- WARDROBE TAB -->
+      <div class="tab-content" id="tab-wardrobe">
+        <p style="color:var(--muted); font-size:0.85rem; margin-bottom:1.5rem; font-weight:300;">
+          Add your existing wardrobe items and get tips on how to style them better.
+        </p>
+
+        <div class="wardrobe-input-wrap">
+          <input class="wardrobe-input" id="wardrobeInput" type="text"
+            placeholder="e.g. White sneakers, Black blazer..." 
+            onkeydown="if(event.key==='Enter') addWardrobeItem()">
+          <button class="add-btn" onclick="addWardrobeItem()">+ ADD</button>
+        </div>
+
+        <div class="wardrobe-list" id="wardrobeList"></div>
+
+        <button class="analyze-btn" onclick="analyzeWardrobe()">✦ Analyze My Wardrobe</button>
+
+        <div class="wardrobe-results" id="wardrobeResults">
+          <div class="panel-title" style="margin-bottom:1rem;">Stylist Recommendations</div>
+          <div id="wardrobeTips"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>DRIP.AI — <strong>Python Flask Backend</strong> + <strong>HTML/CSS/JS Frontend</strong> · Virtual Outfit Intelligence</p>
+  </div>
+</footer>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────
+const API = 'http://localhost:5000/api';
+let currentStyle = 'casual';
+let currentSeason = 'summer';
+let wardrobeItems = [];
+
+// ─── Selector Buttons ─────────────────────────────────────────────────────
+document.querySelectorAll('.selector-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const group = btn.dataset.group;
+    document.querySelectorAll(`.selector-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (group === 'style') currentStyle = btn.dataset.val;
+    if (group === 'season') currentSeason = btn.dataset.val;
+  });
+});
+
+// ─── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(name, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  el.classList.add('active');
+}
+
+// ─── Generate Outfit ───────────────────────────────────────────────────────
+const ICONS = { top: '👕', bottom: '👖', shoes: '👟', accessory: '💍' };
+
+async function generateOutfit() {
+  const btn = document.getElementById('generateBtn');
+  btn.classList.add('loading');
+  btn.innerHTML = '<span class="spinner"></span> Styling...';
+
+  try {
+    const res = await fetch(`${API}/outfit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ style: currentStyle, season: currentSeason })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      renderOutfit(data.outfit, data.style_tip);
+    }
+  } catch (e) {
+    // Fallback demo mode when backend not running
+    const demos = {
+      casual: { top: 'White Linen Shirt', bottom: 'Light Denim Shorts', shoes: 'White Sneakers', accessory: 'Straw Hat', color_palette: ['#F5E6D3','#87CEEB','#FFFFFF'], vibe: 'Beach Ready' },
+      formal: { top: 'Silk Blouse', bottom: 'Tailored Trousers', shoes: 'Block Heels', accessory: 'Pearl Earrings', color_palette: ['#2F2F2F','#FFFFFF','#D4AF37'], vibe: 'Corporate Chic' },
+      sporty: { top: 'Moisture-Wicking Tank', bottom: 'Biker Shorts', shoes: 'Trail Runners', accessory: 'Sports Cap', color_palette: ['#00CED1','#FF4500','#FFFFFF'], vibe: 'Track Star' },
+      streetwear: { top: 'Graphic Oversized Tee', bottom: 'Cargo Pants', shoes: 'Jordan 1s', accessory: 'Silver Chain', color_palette: ['#2C2C2C','#FF0000','#FFFFFF'], vibe: 'Drop Day Ready' },
+    };
+    renderOutfit(demos[currentStyle] || demos.casual, 'Express yourself — fashion is your canvas!');
+    showToast('⚡ Demo mode — start app.py for full AI styling!');
+  }
+
+  btn.classList.remove('loading');
+  btn.innerHTML = 'Generate My Outfit ✦';
+}
+
+function renderOutfit(outfit, tip) {
+  document.getElementById('outfitPlaceholder').style.display = 'none';
+  document.getElementById('vibeTag').textContent = `✦ ${outfit.vibe}`;
+
+  const fields = [
+    { key: 'top', label: 'Top' },
+    { key: 'bottom', label: 'Bottom' },
+    { key: 'shoes', label: 'Shoes' },
+    { key: 'accessory', label: 'Accessory' },
+  ].filter(f => outfit[f.key]);
+
+  const icons = { top: '👕', bottom: '👖', shoes: '👟', accessory: '💍' };
+
+  document.getElementById('outfitItems').innerHTML = fields.map(f => `
+    <div class="outfit-item">
+      <div class="outfit-item-icon">${icons[f.key]}</div>
+      <div class="outfit-item-label">${f.label}</div>
+      <div class="outfit-item-value">${outfit[f.key]}</div>
+    </div>
+  `).join('');
+
+  // Palette
+  const swatchEl = document.getElementById('paletteSwatches');
+  swatchEl.innerHTML = (outfit.color_palette || []).map(c =>
+    `<div class="swatch" style="background:${c}" title="${c}"></div>`
+  ).join('') + `<span style="font-size:0.75rem;color:var(--muted);margin-left:0.5rem;">${(outfit.color_palette || []).join(' · ')}</span>`;
+
+  document.getElementById('styleTipText').textContent = tip;
+
+  const card = document.getElementById('outfitCard');
+  card.classList.remove('visible');
+  requestAnimationFrame(() => card.classList.add('visible'));
+}
+
+// ─── Color Advice ──────────────────────────────────────────────────────────
+let selectedUndertone = null;
+
+async function selectUndertone(tone, el) {
+  document.querySelectorAll('.undertone-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  selectedUndertone = tone;
+
+  const adviceEl = document.getElementById('colorAdviceText');
+  adviceEl.classList.remove('loaded');
+  adviceEl.textContent = 'Analyzing your undertone...';
+
+  try {
+    const res = await fetch(`${API}/color-advice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ undertone: tone })
+    });
+    const data = await res.json();
+    adviceEl.textContent = data.advice;
+  } catch (e) {
+    const fallback = {
+      warm: 'You have warm undertones — earthy tones like terracotta, camel, olive, and warm whites will make your complexion glow.',
+      cool: 'You have cool undertones — lean into blues, purples, emerald greens, and crisp whites for maximum vibrancy.',
+      neutral: 'Lucky you — neutral undertones mean you can rock almost any color palette. Try bold jewel tones for a statement look.',
+    };
+    adviceEl.textContent = fallback[tone];
+  }
+  adviceEl.classList.add('loaded');
+}
+
+// ─── Wardrobe ──────────────────────────────────────────────────────────────
+function addWardrobeItem() {
+  const input = document.getElementById('wardrobeInput');
+  const val = input.value.trim();
+  if (!val) return;
+
+  wardrobeItems.push(val);
+  input.value = '';
+  renderWardrobeList();
+}
+
+function removeWardrobeItem(i) {
+  wardrobeItems.splice(i, 1);
+  renderWardrobeList();
+}
+
+function renderWardrobeList() {
+  const list = document.getElementById('wardrobeList');
+  list.innerHTML = wardrobeItems.map((item, i) => `
+    <div class="wardrobe-tag">
+      ${item}
+      <button onclick="removeWardrobeItem(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+async function analyzeWardrobe() {
+  if (!wardrobeItems.length) {
+    showToast('Add some items first!');
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API}/wardrobe-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: wardrobeItems })
+    });
+    const data = await res.json();
+    renderWardrobeTips(data.tips, data.message);
+  } catch (e) {
+    const fallback = [
+      'A neutral sneaker (white or beige) can elevate almost any casual outfit.',
+      'A quality belt in brown and black covers 90% of formal needs.',
+      'Monochromatic dressing always looks intentional and chic.',
+    ];
+    renderWardrobeTips(fallback, `You have ${wardrobeItems.length} items. Here are some tips!`);
+  }
+}
+
+function renderWardrobeTips(tips, msg) {
+  document.getElementById('wardrobeTips').innerHTML = `
+    <p style="color:var(--accent); font-size:0.8rem; margin-bottom:1rem; font-family:'Space Mono',monospace; letter-spacing:0.1em;">${msg}</p>
+    ${tips.map((t, i) => `
+      <div class="wardrobe-tip-item">
+        <span class="tip-num">0${i+1}</span>
+        <span class="tip-content">${t}</span>
+      </div>
+    `).join('')}
+  `;
+
+  const results = document.getElementById('wardrobeResults');
+  results.classList.add('visible');
+  results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ─── Check API on load ────────────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  try {
+    const res = await fetch(`${API}/styles`);
+    if (res.ok) {
+      document.querySelector('.api-dot').style.background = '#4ecdc4';
+    }
+  } catch (e) {
+    document.querySelector('.api-dot').style.background = '#ff6b6b';
+    document.querySelector('.api-badge').style.borderColor = '#ff6b6b';
+    document.querySelector('.api-badge').style.color = '#ff6b6b';
+    document.querySelector('.api-badge').innerHTML = 
+      '<div class="api-dot" style="background:#ff6b6b;animation:none;"></div>DEMO MODE (start app.py)';
+  }
+});
+</script>
+</body>
+</html>
